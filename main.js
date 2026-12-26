@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { rooms, forms, PRESS, EMAIL } from "./content.js?v=3";
+import { rooms, forms, PRESS, EMAIL } from "./content.js?v=4";
 
 /* the eight lips, cut from the original artwork (assets/petals.webp, left to right, top to bottom) */
 const LIPS = [
@@ -160,11 +160,11 @@ function buildHome() {
   const list = rooms;
   flowers = list.map((p, i) => {
     const f = bloom(p.petals), a = i / list.length * Math.PI * 2 + Math.PI / 2;
-    f.p = p; f.seed = i * 1.7; f.len = LIPS[lip(p.petals[0])].l; f.size = (i % 2 ? .92 : 1.04) * clamp(1.05 / f.len, 1, 1.4); f.hover = 0; f.dim = 1; f.spin = i;
-    f.at = new THREE.Vector3(Math.cos(a) * RING, Math.sin(a) * RING, i % 2 ? -.85 : .85);
+    f.p = p; f.seed = i * 1.7; f.len = LIPS[lip(p.petals[0])].l; f.size = .96 * clamp(1.05 / f.len, 1, 1.4); f.hover = 0; f.dim = 1; f.spin = i;
+    f.at = new THREE.Vector3(Math.cos(a) * RING, Math.sin(a) * RING, i % 2 ? -.3 : .3);
     homeScene.add(f);
-    const a2 = f.tag = document.createElement("a"); a2.href = "#/" + p.slug; a2.textContent = p.n; a2.draggable = false; f.tagOn = false;
-    a2.onpointerenter = a2.onfocus = () => f.tagOn = true; a2.onpointerleave = a2.onblur = () => f.tagOn = false; $("tags").append(a2);
+    const a2 = f.tag = document.createElement("a"); a2.href = "#/" + p.slug; a2.textContent = p.tag || p.n; a2.title = ""; a2.setAttribute("aria-describedby", "hint"); f.tagOn = false;
+    a2.onfocus = () => f.tagOn = true; a2.onblur = () => f.tagOn = false; $("tags").append(a2);
     return f;
   });
   centre = original(); homeScene.add(centre);
@@ -376,7 +376,7 @@ function resize() {
   const w = innerWidth, h = innerHeight, asp = w / h;
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality)); renderer.setSize(w, h, false);
   homeCam.aspect = worldCam.aspect = asp;
-  homeCam.position.z = Math.max(4.3, 3.5 / asp) / Math.tan(homeCam.fov * Math.PI / 360); homeCam.updateProjectionMatrix();
+  homeCam.position.z = Math.max(4.3, 4 / asp) / Math.tan(homeCam.fov * Math.PI / 360); homeCam.updateProjectionMatrix();
   worldCam.fov = asp < .8 ? 64 : 52; worldCam.updateProjectionMatrix();
   bg.material.uniforms.uAsp.value = asp;
   for (const d of [dropsHome, dropsWorld]) d.material.uniforms.uPx.value = h * renderer.getPixelRatio() * 1.6;
@@ -395,7 +395,7 @@ function pace(raw) {
 
 function stepHome(dt, t) {
   // the wheel turns by itself, takes your push, then settles back to face you
-  if (!drag) { const n = tmp.set(0, 0, 1).applyQuaternion(wheel), aim = new THREE.Vector3(Math.sin(t * .17) * .3, Math.cos(t * .13) * .26, 1).normalize(); tmpQ.setFromUnitVectors(n, aim); wheel.premultiply(new THREE.Quaternion().slerp(tmpQ, 1 - Math.exp(-dt * .55))); }
+  if (!drag) { const n = tmp.set(0, 0, 1).applyQuaternion(wheel), aim = new THREE.Vector3(Math.sin(t * .17) * .16, Math.cos(t * .13) * .14, 1).normalize(); tmpQ.setFromUnitVectors(n, aim); wheel.premultiply(new THREE.Quaternion().slerp(tmpQ, 1 - Math.exp(-dt * .55))); }
   wheel.premultiply(tmpQ.setFromEuler(tmpE.set(spinV.x * dt, spinV.y * dt, spinV.z * dt)));
   spinV.multiplyScalar(Math.exp(-dt * (drag ? 9 : 1.5)));
   if (!hot) wheel.multiply(tmpQ.setFromAxisAngle(Z, dt * (calm ? 0 : .045)));
@@ -430,13 +430,16 @@ function stepHome(dt, t) {
   homeCam.position.x = ptr.sx * .35; homeCam.position.y = ptr.sy * .3; homeCam.lookAt(0, 0, 0);
   if (dive.v > 0) { homeCam.position.x *= 1 - u; homeCam.position.y *= 1 - u; homeCam.lookAt(0, 0, 0); }
 
-  // names travel with their flowers
+  // each name rests in the heart of its flower; the flower in the middle explains the one you're on
   for (const f of flowers) {
-    const rad = f.scale.x * (f.len + .04) / ((cz - f.position.z) * Math.tan(homeCam.fov * Math.PI / 360)) * innerHeight / 2;
-    tmp.copy(f.position).project(homeCam); const w = (f.tagW ||= f.tag.offsetWidth) / 2 + 10;
-    f.tag.style.transform = `translate(${clamp((tmp.x + 1) / 2 * innerWidth, w, innerWidth - w)}px,${Math.min((1 - tmp.y) / 2 * innerHeight + rad * .74, innerHeight - 74)}px) translateX(-50%)`;
-    f.tag.style.opacity = smooth(1.6, 2.6, born) * (1 - smooth(0, .12, u)) * (hot && hot !== f ? .45 : 1); f.tag.classList.toggle("on", f === hot);
+    f.updateMatrixWorld(); f.localToWorld(tmp.set(0, 0, .18)).project(homeCam);
+    f.tag.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-50%) scale(${1 + f.hover * .22})`;
+    f.tag.style.opacity = smooth(1.8, 3, born) * (1 - smooth(0, .12, u)) * (f.tagA = damp(f.tagA ?? .85, f === hot ? 1 : hot ? 0 : .85, 7, dt)); f.tag.classList.toggle("on", f === hot);
   }
+  const hint = $("hint");
+  if (hot && hint.p !== hot.p) { hint.p = hot.p; hint.textContent = hot.p.hint; }
+  tmp.copy(centre.position).project(homeCam); hint.style.left = (tmp.x + 1) / 2 * 100 + "%"; hint.style.top = (1 - tmp.y) / 2 * 100 + "%"; hint.classList.toggle("on", !!hot);
+  centre.u.uDim.value = damp(centre.u.uDim.value, hot ? .13 : 1, 6, dt);
   $("tags").style.visibility = u > .12 ? "hidden" : "";
 }
 
