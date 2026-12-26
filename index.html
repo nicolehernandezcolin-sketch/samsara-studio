@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Samsara Studio</title>
-<meta name="description" content="Samsara Studio is a creative agency for brand, film, spatial and digital work.">
+<meta name="description" content="Samsara Studio brings ideas to life across mediums: set building, experiential marketing, immersive art installations and fashion. Commissions, collaborations and press.">
 <meta name="theme-color" content="#060304">
 <link rel="icon" href="assets/flower.webp">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 </head>
 <body class="loading">
@@ -19,30 +19,32 @@
 
 <header>
   <a class="brand" href="#" aria-label="Samsara Studio, home"><img src="assets/flower.webp" alt="" width="44" height="44"><span>Samsara Studio</span></a>
-  <button class="burger" id="burger" aria-expanded="false" aria-controls="menu"><span class="word">Menu</span></button>
+  <nav class="top"><a href="#/commission">Commission</a><button class="burger" id="burger" aria-expanded="false" aria-controls="menu"><span class="word">Menu</span></button></nav>
 </header>
 
-<div class="label" id="label" aria-hidden="true"></div>
-
-<div class="home-ui">
-  <nav class="filters" id="filters" aria-label="Filter work"></nav>
-</div>
+<nav id="tags" aria-label="Rooms"></nav>
+<p class="home-ui">Art for sets, museums and the body.</p>
 <button class="sound" id="sound" aria-pressed="false">Sound off</button>
 
 <main id="world" hidden tabindex="-1">
-  <div class="track"></div>
-  <section class="scene hero" data-from="-1" data-to=".07"><h1 id="wTitle"></h1></section>
-  <section class="scene say" data-from=".12" data-to=".25"><p id="wLine"></p></section>
-  <section class="scene end" data-from=".95" data-to="2"><button id="wNext"><span>Next</span><strong id="wNextName"></strong></button></section>
-  <a class="back" href="#">All work</a>
-  <dl class="facts" id="wFacts"></dl>
+  <div id="track"></div>
+  <div id="scenes"></div>
+  <a class="back" href="#">All flowers</a>
   <div class="progress" aria-hidden="true"><i id="wBar"></i></div>
 </main>
 
 <div id="menu" inert>
   <ul class="index" id="index"></ul>
-  <p class="about">Samsara Studio is a creative agency for brand, film, spatial and digital work, built in cycles of making, testing and remaking.</p>
+  <p class="about">Samsara Studio brings ideas to life by crossing mediums: set building, experiential marketing, immersive installation and fashion.</p>
 </div>
-<script type="module" src="main.js"></script>
+<dialog id="ask" aria-labelledby="askTitle">
+  <form id="askForm">
+    <h2 id="askTitle"></h2>
+    <div id="askFields"></div>
+    <div class="send"><button id="askSend" type="submit"></button><button id="askClose" type="button">Close</button></div>
+    <p id="askNote" role="status"></p>
+  </form>
+</dialog>
+<script type="module" src="main.js?v=3"></script>
 </body>
 </html>

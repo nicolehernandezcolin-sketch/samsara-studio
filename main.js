@@ -1,30 +1,6 @@
 import * as THREE from "three";
 
-/* ------------------------------------------------------------------ *
- *  WORK. Edit this list.
- *  petals: which lips the flower is made of (see LIPS below).
- *  images: optional, e.g. ["work/lotus-1.jpg", ...] up to 6. Without them
- *          the page shows studio renders of the project's own flower.
- *  home:   shown as a flower on the homepage (the rest are in the menu).
- * ------------------------------------------------------------------ */
-const projects = [
-  { n:"Second Light",  c:"Film",      y:2026, petals:["mauve"],   home:1, line:"What the room looks like after everyone has left it." },
-  { n:"Field Notes",   c:"Editorial", y:2025, petals:["leopard"], home:1, line:"A journal that was printed to be worn out." },
-  { n:"Tidewater",     c:"Digital",   y:2025, petals:["purple"],  home:1, line:"Slow water, kept behind glass." },
-  { n:"Paper Moon",    c:"Branding",  y:2025, petals:["rainbow"], home:1, line:"An identity that ripens as you use it." },
-  { n:"Saffron Line",  c:"Spatial",   y:2024, petals:["gold"],    home:1, line:"One thread of colour, followed through forty rooms." },
-  { n:"Quiet Machine", c:"Film",      y:2024, petals:["bubble"],  home:1, line:"Everything here is holding its breath." },
-  { n:"Night Garden",  c:"Spatial",   y:2023, petals:["swirl"],   home:1, line:"A garden that only opens after dark." },
-  { n:"Return",        c:"Film",      y:2023, petals:["red"],     home:1, line:"The same story, told until it changes." },
-  { n:"Copper Sound",  c:"Digital",   y:2023, petals:["gold","mauve"],  home:1, line:"You hear the colour first." },
-  { n:"Morning Ritual",c:"Branding",  y:2022, petals:["rainbow","red"], home:1, line:"Made for the ten minutes before the day begins." },
-  { n:"Lotus Hours",   c:"Branding",  y:2026, petals:["mauve","rainbow"], line:"Time, poured slowly." },
-  { n:"Ember Room",    c:"Spatial",   y:2025, petals:["red","bubble"],    line:"Lit from below, and from memory." },
-  { n:"Orbit 9",       c:"Digital",   y:2024, petals:["purple","mauve"],  line:"Nine ways around the same idea." },
-  { n:"Verdant",       c:"Branding",  y:2024, petals:["rainbow","leopard"], line:"Growth, drawn by hand." },
-  { n:"Glass Archive", c:"Editorial", y:2023, petals:["bubble","purple"], line:"A museum you can see straight through." },
-  { n:"Low Tide",      c:"Editorial", y:2022, petals:["swirl","leopard"], line:"What the sea leaves on the page." },
-];
+import { rooms, forms, PRESS, EMAIL } from "./content.js?v=3";
 
 /* the eight lips, cut from the original artwork (assets/petals.webp, left to right, top to bottom) */
 const LIPS = [
@@ -38,7 +14,7 @@ const LIPS = [
   { name:"mauve",   angle:.5882,   w:.8877, l:1.1096, base:-.0393, cx:-.0121, z:2, hue:"#ecb0bd", deep:"#3d1622" },
 ];
 const lip = n => LIPS.findIndex(l => l.name === n);
-const slug = p => p.n.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const slug = p => p.slug;
 const $ = id => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -181,19 +157,23 @@ function droplets(n, spread, cam) {
 const wheel = new THREE.Quaternion(), RING = 2.72;
 let flowers = [], centre, dropsHome, dropsWorld;
 function buildHome() {
-  const list = projects.filter(p => p.home);
+  const list = rooms;
   flowers = list.map((p, i) => {
     const f = bloom(p.petals), a = i / list.length * Math.PI * 2 + Math.PI / 2;
-    f.p = p; f.seed = i * 1.7; f.size = i % 2 ? .86 : 1; f.hover = 0; f.dim = 1; f.spin = i;
+    f.p = p; f.seed = i * 1.7; f.len = LIPS[lip(p.petals[0])].l; f.size = (i % 2 ? .92 : 1.04) * clamp(1.05 / f.len, 1, 1.4); f.hover = 0; f.dim = 1; f.spin = i;
     f.at = new THREE.Vector3(Math.cos(a) * RING, Math.sin(a) * RING, i % 2 ? -.85 : .85);
-    f.pos = f.at.clone(); homeScene.add(f); return f;
+    homeScene.add(f);
+    const a2 = f.tag = document.createElement("a"); a2.href = "#/" + p.slug; a2.textContent = p.n; a2.draggable = false; f.tagOn = false;
+    a2.onpointerenter = a2.onfocus = () => f.tagOn = true; a2.onpointerleave = a2.onblur = () => f.tagOn = false; $("tags").append(a2);
+    return f;
   });
   centre = original(); homeScene.add(centre);
   dropsHome = droplets(240, [18, 13, 18, 6], homeScene); dropsWorld = droplets(420, [12, 9, 70, 4], worldScene);
 }
 
 /* ============================== world ============================= */
-const DEPTH = 54, RINGS = [6, 15, 24, 33, 42, 51], SHOTS = [20, 25, 30, 35, 40, 45];
+/* a room is laid out along its depth: title, sentence, then a passage every STEP with its picture opposite */
+const FIRST = 14, STEP = 8, depthOf = p => FIRST + STEP * p.beats.length + 3;
 let world = null, current = null;
 const loader = new THREE.TextureLoader();
 
@@ -217,7 +197,7 @@ function stills(p) {
     { show: f, eye: [-.6, 1.5, 1.7], open: 1.1, bg: ["#12060a", "#050203"], at: [.25, .5, .2] },
     { show: g, eye: [2.6, -1.7, 3.2], open: 1.15, bg: [L.hue, M.deep] },
   ];
-  const out = looks.map(o => {
+  const out = looks.slice(0, p.beats.length).map(o => {
     const rt = new THREE.WebGLRenderTarget(720, 900, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     f.visible = g.visible = one.visible = false; o.show.visible = true; o.show.u.uOpen.value = o.open;
     back.material.uniforms.a.value.set(o.bg[0]).multiplyScalar(.7); back.material.uniforms.b.value.set(o.bg[1]);
@@ -241,22 +221,24 @@ function shot(s) {
 }
 function buildWorld(p) {
   clearWorld();
-  const A = LIPS[lip(p.petals[0])], ks = p.petals.map(lip), nx = nextOf(p);
-  const w = world = { rings: [], shots: [], p, sources: [] };
-  RINGS.forEach((z, r) => {
+  const A = LIPS[lip(p.petals[0])], ks = p.mix ? LIPS.map((_, i) => i) : p.petals.map(lip), depth = depthOf(p);
+  const w = world = { rings: [], shots: [], p, sources: [], depth };
+  $("track").style.height = depth * 17 + 100 + "vh";
+  Array.from({ length: Math.ceil((depth - 5) / 9) }, (_, i) => 6 + i * 9).forEach((z, r) => {
     const n = 12, list = [];
     for (let i = 0; i < n; i++) list.push({ k: ks[(i + r) % ks.length], angle: (i + (r % 2) * .5) / n * Math.PI * 2, layer: (i % 2) * 1.6, scale: i % 2 ? 1.55 : 1.9 });
     const f = makeFlower(list, { rim: A.hue, hole: 1.15, fog: [7, 24], fogC: "#050203" });
     f.position.z = -z; f.z = z; f.dir = r % 2 ? 1 : -1; worldScene.add(f); w.rings.push(f);
   });
   w.sources = p.images?.length ? [] : stills(p);
-  SHOTS.forEach((z, i) => {
+  p.beats.forEach((_, i) => {
+    const z = FIRST + i * STEP + 9;
     if (p.images?.length) { if (!p.images[i]) return; const t = loader.load(p.images[i], t => { m.asp = t.image.width / t.image.height; }); t.colorSpace = THREE.SRGBColorSpace; w.sources[i] = { tex: t, asp: .8 }; }
     const m = shot(w.sources[i]); m.asp = w.sources[i].asp; m.z = z; m.i = i; m.renderOrder = i ? 10 - i : 10; worldScene.add(m); w.shots.push(m);
   });
-  w.next = bloom(nx.petals, { fog: [8, 26], fogC: "#050203" }); w.next.position.z = -(DEPTH + 7.2); worldScene.add(w.next);
+  w.next = bloom((p.slug === "commission" || p.slug === "collaborate" || p.slug === "press" ? p : nextOf(p)).petals, { fog: [8, 26], fogC: "#050203" }); w.next.position.z = -(depth + 7.2); worldScene.add(w.next);
   const cell = k => [k % 4, Math.floor(k / 4)];
-  bg.material.uniforms.uCell.value.set(...cell(ks[0])); bg.material.uniforms.uCell2.value.set(...cell(ks[1] ?? ks[0]));
+  bg.material.uniforms.uCell.value.set(...cell(lip(p.petals[0]))); bg.material.uniforms.uCell2.value.set(...cell(p.mix ? lip("bubble") : ks[1] ?? ks[0]));
 }
 function clearWorld() {
   if (!world) return;
@@ -264,26 +246,63 @@ function clearWorld() {
   world.sources.forEach(s => s && (s.rt ? s.rt.dispose() : s.tex.dispose()));
   world = null;
 }
-const nextOf = p => projects[(projects.indexOf(p) + 1) % projects.length];
+const nextOf = p => rooms[(rooms.indexOf(p) + 1) % rooms.length];
 
 /* ===================== moving between the two ===================== */
 const dive = { v: 0, to: 0, f: null };   // 0 = home, 1 = inside a project
-const scroller = $("world"), scenes = [...document.querySelectorAll(".scene")];
+const scroller = $("world"), sceneBox = $("scenes");
+let scenes = [];
 let prog = 0, vel = 0, swap = null;
 
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const askButton = (p, cls = "ask") => el("button", { className: cls, type: "button", textContent: forms[p.ask].button, onclick: () => ask(p.ask, p.kind) });
 function fill(p) {
-  const [a, ...b] = p.n.split(" "), L = LIPS[lip(p.petals[0])];
-  $("wTitle").replaceChildren(a, ...(b.length ? [" ", Object.assign(document.createElement("em"), { textContent: b.join(" ") })] : []));
-  $("wLine").textContent = p.line; $("wNextName").textContent = nextOf(p).n;
-  $("wFacts").innerHTML = `<div><dt>Discipline</dt><dd>${p.c}</dd></div><div><dt>Year</dt><dd>${p.y}</dd></div>`;
-  document.documentElement.style.setProperty("--accent", L.hue);
+  const D = depthOf(p), acts = !p.kind && p.ask, nx = nextOf(p); // rooms whose whole point is the form
+  const put = (cls, a, b, ...kids) => { const s = el("section", { className: "scene " + cls }, ...kids); s.a = a / D; s.b = b / D; return s; };
+  const title = p.title[1] ? [p.title[0], " ", el("em", {}, p.title[1])] : [p.title[0]];
+  const h1 = el("h1", {}, ...title);
+  scenes = [
+    put("hero", -9, 4, el("div", {}, h1, ...(acts ? [askButton(p)] : []))),
+    put("say", 6.5, 12, el("p", {}, p.line)),
+    ...p.beats.map((b, i) => put("beat " + (i % 2 ? "right" : "left"), FIRST + i * STEP + .4, FIRST + i * STEP + 6.4,
+      el("div", {}, el("h2", {}, b.h), el("p", {}, b.p), ...(b.to ? [el("a", { href: "#/" + b.to, className: "ask" }, "See " + rooms.find(r => r.slug === b.to).n.toLowerCase())] : [])))),
+    put("end", D - 1.2, D * 9, el("div", {},
+      ...(acts ? [askButton(p, "big"), el("a", { href: "#/" + nx.slug, className: "after" }, "Or carry on to " + nx.n)]
+        : [el("a", { href: "#/" + nx.slug, className: "big", ariaLabel: "Next: " + nx.n }, nx.n), p.ask ? askButton(p) : el("a", { href: "#/commission", className: "ask" }, "Commission a piece")]))),
+  ];
+  if (p.slug === "press" && PRESS.length) scenes[1].append(el("ul", { className: "press" }, ...PRESS.map(x => el("li", {}, el("a", { href: x.url, target: "_blank", rel: "noopener" }, `${x.outlet}, “${x.title}”, ${x.year}`)))));
+  sceneBox.replaceChildren(...scenes);
+  document.documentElement.style.setProperty("--accent", LIPS[lip(p.petals[0])].hue);
   document.title = `${p.n} – Samsara Studio`;
 }
+
+/* ============================== forms ============================= */
+let asking = null;
+function ask(key, kind) {
+  asking = forms[key]; toggleMenu(false);
+  $("askTitle").textContent = asking.title; $("askNote").textContent = "";
+  $("askFields").replaceChildren(...asking.fields.map(f => {
+    const input = f.options ? el("select", {}, ...f.options.map(o => el("option", {}, o))) : f.area ? el("textarea", { rows: 4 }) : el("input", { type: f.type || "text", placeholder: f.hint || "" });
+    input.id = "f-" + f.id; input.name = f.id; input.required = !!f.req; if (f.auto) input.autocomplete = f.auto; if (f.options && kind) input.value = kind;
+    return el("label", { className: f.area || f.options ? "wide" : "" }, el("span", {}, f.label), input);
+  }));
+  $("askSend").textContent = EMAIL ? "Write the email" : "Copy message";
+  $("ask").showModal();
+}
+$("askForm").onsubmit = async e => {
+  e.preventDefault();
+  const d = new FormData(e.target), body = asking.fields.map(f => d.get(f.id) && `${f.label}\n${d.get(f.id)}`).filter(Boolean).join("\n\n"), subject = `${asking.subject}: ${d.get("name")}`;
+  if (EMAIL) { location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; $("askNote").textContent = "Your email app should now be open with the message ready. Press send there to finish."; return; }
+  try { await navigator.clipboard.writeText(subject + "\n\n" + body); $("askNote").textContent = "Copied. This form isn’t connected to an inbox yet, so nothing has been sent."; }
+  catch { $("askNote").textContent = "This form isn’t connected to an inbox yet, so nothing has been sent."; }
+};
+$("askClose").onclick = () => $("ask").close();
+$("ask").onclick = e => { if (e.target === $("ask")) $("ask").close(); };
 function enter(p) {
   toggleMenu(false);
   if (current === p) return;
   const from = current; current = p; hot = null;
-  document.body.classList.add("in-world"); $("label").classList.remove("on");
+  document.body.classList.add("in-world");
   if (!renderer) { fill(p); scroller.hidden = false; scroller.scrollTop = 0; return; }
   if (from) { swap = { t: 0, p, done: false }; scroller.classList.add("off"); return; } // project to project
   fill(p); buildWorld(p); prog = 0;
@@ -298,12 +317,12 @@ function leave() {
   scroller.classList.add("off"); dive.to = 0;
   if (!renderer) scroller.hidden = true;
 }
-function route() { const p = projects.find(p => location.hash === "#/" + slug(p)); p ? enter(p) : leave(); }
+function route() { const p = rooms.find(p => location.hash === "#/" + slug(p)); p ? enter(p) : leave(); }
 const go = p => { location.hash = "/" + slug(p); };
 
 /* ============================== input ============================= */
 const ptr = { x: 0, y: 0, sx: 0, sy: 0, px: -1, py: -1 }, spinV = new THREE.Vector3();
-let drag = null, hot = null, filter = "All";
+let drag = null, hot = null;
 const cv = $("gl");
 addEventListener("pointermove", e => {
   ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.px = e.clientX; ptr.py = e.clientY; ptr.over = e.target === cv && e.pointerType !== "touch";
@@ -330,15 +349,15 @@ function pick(x, y) {
 }
 function toggleMenu(on) { document.body.classList.toggle("menu-open", on); $("menu").inert = !on; $("burger").setAttribute("aria-expanded", on); $("burger").firstElementChild.textContent = on ? "Close" : "Menu"; }
 $("burger").onclick = () => toggleMenu(!document.body.classList.contains("menu-open"));
-$("wNext").onclick = () => go(nextOf(current));
-document.querySelectorAll(".scene button").forEach(b => b.style.pointerEvents = "none");
+// links inside the fixed scenes would otherwise swallow the scroll
+scroller.addEventListener("wheel", e => { if (e.target.closest(".scene,.back")) { e.preventDefault(); scroller.scrollTop += e.deltaY; } }, { passive: false });
 addEventListener("keydown", e => {
+  if ($("ask").open) return;
   if (e.key === "Escape") document.body.classList.contains("menu-open") ? toggleMenu(false) : location.hash = "";
   if (!dive.to && (e.key === "ArrowLeft" || e.key === "ArrowRight")) spinV.z += e.key === "ArrowLeft" ? 1.2 : -1.2;
 });
 addEventListener("hashchange", route);
-for (const p of projects) { const li = document.createElement("li"), a = document.createElement("a"); a.href = "#/" + slug(p); a.textContent = p.n; a.onclick = () => toggleMenu(false); li.append(a); $("index").append(li); }
-for (const c of ["All", ...new Set(projects.map(p => p.c))]) { const b = document.createElement("button"); b.textContent = c; b.setAttribute("aria-pressed", c === "All"); b.onclick = () => { filter = c; for (const x of $("filters").children) x.setAttribute("aria-pressed", x === b); }; $("filters").append(b); }
+for (const p of rooms) { const a = el("a", { href: "#/" + slug(p), textContent: p.n, onclick: () => toggleMenu(false) }); $("index").append(el("li", {}, a)); }
 
 /* ============================== sound ============================= */
 let audio = null;
@@ -383,12 +402,12 @@ function stepHome(dt, t) {
   wheel.normalize();
 
   const u = dive.v, cz = homeCam.position.z;
-  hot = !drag && !dive.to && u < .01 && ptr.over ? pick(ptr.px, ptr.py) : null;
+  hot = !drag && !dive.to && u < .01 && ptr.over ? pick(ptr.px, ptr.py) : !drag && !dive.to ? flowers.find(f => f.tagOn) || null : null;
   cv.classList.toggle("hot", !!hot);
   const shy = smooth(.05, .5, u);
   flowers.forEach((f, i) => {
-    const grow = ease(clamp((born - .25 - i * .09) / 1.7)), off = filter !== "All" && f.p.c !== filter;
-    f.hover = damp(f.hover, f === hot ? 1 : 0, 6, dt); f.dim = damp(f.dim, off ? .13 : 1, 5, dt);
+    const grow = ease(clamp((born - .25 - i * .09) / 1.7));
+    f.hover = damp(f.hover, f === hot ? 1 : 0, 6, dt); f.dim = damp(f.dim, 1, 5, dt);
     f.spin += dt * (calm ? 0 : .1 * (i % 2 ? 1 : -1)) * (1 - f.hover);
     tmp.copy(f.at).applyQuaternion(wheel);
     tmp.x += Math.cos(t * .4 + f.seed) * .06; tmp.y += Math.sin(t * .5 + f.seed) * .08; tmp.z += f.hover * .9;
@@ -411,14 +430,14 @@ function stepHome(dt, t) {
   homeCam.position.x = ptr.sx * .35; homeCam.position.y = ptr.sy * .3; homeCam.lookAt(0, 0, 0);
   if (dive.v > 0) { homeCam.position.x *= 1 - u; homeCam.position.y *= 1 - u; homeCam.lookAt(0, 0, 0); }
 
-  const lab = $("label");
-  if (hot) {
-    if (lab.p !== hot.p) { lab.p = hot.p; lab.replaceChildren(hot.p.n, Object.assign(document.createElement("small"), { textContent: `${hot.p.c}, ${hot.p.y}` })); }
-    const rad = hot.scale.x * 1.05 / ((cz - hot.position.z) * Math.tan(homeCam.fov * Math.PI / 360)) * innerHeight / 2;
-    tmp.copy(hot.position).project(homeCam); const w = lab.offsetWidth / 2 + 12;
-    lab.style.transform = `translate(${clamp((tmp.x + 1) / 2 * innerWidth, w, innerWidth - w)}px,${Math.min((1 - tmp.y) / 2 * innerHeight + rad * .72, innerHeight - 120)}px) translateX(-50%)`;
+  // names travel with their flowers
+  for (const f of flowers) {
+    const rad = f.scale.x * (f.len + .04) / ((cz - f.position.z) * Math.tan(homeCam.fov * Math.PI / 360)) * innerHeight / 2;
+    tmp.copy(f.position).project(homeCam); const w = (f.tagW ||= f.tag.offsetWidth) / 2 + 10;
+    f.tag.style.transform = `translate(${clamp((tmp.x + 1) / 2 * innerWidth, w, innerWidth - w)}px,${Math.min((1 - tmp.y) / 2 * innerHeight + rad * .74, innerHeight - 74)}px) translateX(-50%)`;
+    f.tag.style.opacity = smooth(1.6, 2.6, born) * (1 - smooth(0, .12, u)) * (hot && hot !== f ? .45 : 1); f.tag.classList.toggle("on", f === hot);
   }
-  lab.classList.toggle("on", !!hot);
+  $("tags").style.visibility = u > .12 ? "hidden" : "";
 }
 
 function stepWorld(dt, t) {
@@ -433,32 +452,33 @@ function stepWorld(dt, t) {
     if (swap.done && swap.t >= 1) { swap = null; scroller.classList.remove("off"); }
   }
   const settle = swap?.done ? 1 - ease(clamp(swap.t * 2 - 1)) : 0;
-  const z = -prog * DEPTH - push + arrive * 7 + settle * 5;
+  const z = -prog * world.depth - push + arrive * 7 + settle * 5;
   worldCam.position.set(ptr.sx * .34 + Math.sin(prog * 13) * .16, ptr.sy * .26 + Math.cos(prog * 11) * .1, z);
   worldCam.rotation.set(ptr.sy * .05, -ptr.sx * .07, Math.sin(prog * 9) * .07 + clamp(vel, -.4, .4) * .25);
   light.value.set(ptr.sx * 4, ptr.sy * 3 + 2, z + 2.5);
+  const quiet = scenes.reduce((m, s) => Math.max(m, s.classList.contains("end") ? 0 : s.o || 0), 0);
   for (const f of world.rings) {
     const d = f.z + z; // distance ahead of the camera
     f.u.uOpen.value = mix(1.12, .5, smooth(1, 13, d)) + Math.sin(t * .5 + f.z) * .05;
-    f.u.uHole.value = mix(1.75, .95, smooth(0, 14, d)); f.u.uDim.value = 1 - .72 * smooth(3.5, 7, d) * smooth(.09, .13, prog) * (1 - smooth(.24, .28, prog)) - .45 * smooth(7, 10, d) * (1 - smooth(.05, .1, prog)); f.scale.setScalar(narrow ? .82 : 1.05);
+    f.u.uHole.value = mix(1.75, .95, smooth(0, 14, d)); f.u.uDim.value = 1 - quiet * mix(.35, .72, smooth(3, 7, d)); f.scale.setScalar(narrow ? .82 : 1.05);
     f.rotation.z = f.dir * (t * (calm ? 0 : .035) + prog * 2.4); f.visible = d > -2.5 && d < 27;
   }
   for (const m of world.shots) {
-    const d = m.z + z, side = m.i % 2 ? 1 : -1, h = narrow ? 1.75 : 2.15, w = Math.min(h * m.asp, narrow ? 1.7 : 3.1);
-    m.position.set(side * (narrow ? .42 : Math.min(1.45, asp * .95)) + Math.sin(t * .3 + m.i) * .05, [.22, -.25, .3, -.15, .1, -.3][m.i] + Math.cos(t * .35 + m.i * 2) * .06, -m.z);
+    const d = m.z + z, side = m.i % 2 ? -1 : 1, h = narrow ? 1.75 : 2.15, w = Math.min(h * m.asp, narrow ? 1.7 : 3.1);
+    m.position.set(side * (narrow ? .2 : Math.min(1.7, asp * 1.02)) + Math.sin(t * .3 + m.i) * .05, (narrow ? .95 : [.1, -.12, .12, -.06][m.i % 4]) + Math.cos(t * .35 + m.i * 2) * .06, -m.z);
     m.rotation.set(0, -side * mix(.18, .5, smooth(3, 10, d)), side * .03); m.scale.set(w, w / m.asp, 1);
     const u = m.material.uniforms; u.uA.value = smooth(1.5, 2.7, d) * smooth(13, 8.5, d); u.uV.value = clamp(vel * 4, -1, 1); u.uShift.value = clamp((d - 4) / 5, -1, 1); m.visible = u.uA.value > .005;
   }
-  const nd = DEPTH + 7.2 + z; world.next.rotation.z = -t * .08 - push * .12; world.next.u.uOpen.value = mix(.35, 1, smooth(22, 7, nd)) + Math.sin(t * .6) * .05;
+  const nd = world.depth + 7.2 + z; world.next.rotation.z = -t * .08 - push * .12; world.next.u.uOpen.value = mix(.35, 1, smooth(22, 7, nd)) + Math.sin(t * .6) * .05;
   world.next.u.uHole.value = smooth(5.5, 0, nd) * 1.7; world.next.scale.setScalar(narrow ? 1.25 : 1.55); world.next.position.y = narrow ? .55 : .5 * (1 - smooth(6.5, 2, nd)); world.next.visible = nd < 27;
   const b = bg.material.uniforms; b.uTravel.value = -z * .085; dropsWorld.material.uniforms.uFade.value = smooth(.6, .95, dive.v);
 
   for (const s of scenes) {
-    const a = +s.dataset.from, c = +s.dataset.to, o = smooth(a - .035, a + .015, prog) * (1 - smooth(c - .015, c + .035, prog));
-    s.style.opacity = o; s.style.transform = `scale(${1 + clamp(prog - Math.max(a, 0), 0, .4) * (c > 1 ? 0 : 2.2)})`; s.style.visibility = o < .01 ? "hidden" : "";
-    const btn = s.querySelector("button"); if (btn) btn.style.pointerEvents = o > .5 ? "auto" : "none";
+    const o = s.o = smooth(s.a - .02, s.a + .015, prog) * (1 - smooth(s.b - .015, s.b + .02, prog));
+    s.style.opacity = o; s.style.transform = s.matches(".end,.beat") || calm ? "" : `scale(${1 + clamp(prog - Math.max(s.a, 0), 0, .4) * .9})`;
+    s.style.visibility = o < .01 ? "hidden" : ""; s.inert = o < .5;
   }
-  $("wFacts").style.opacity = 1 - smooth(.9, .95, prog); $("wBar").style.transform = `scaleY(${prog})`;
+  $("wBar").style.transform = `scaleY(${prog})`;
 }
 
 let last = 0;
