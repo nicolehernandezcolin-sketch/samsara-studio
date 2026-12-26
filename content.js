@@ -4,7 +4,7 @@
 
 /* Where inquiries go. Until this is filled in, the forms let people copy
    their message but cannot send it. */
-export const EMAIL = "";
+export const EMAIL = "bbybollywood@gmail.com";
 
 /* Real press, newest first, e.g.
    { outlet:"Magazine", title:"Headline", year:2026, url:"https://..." } */

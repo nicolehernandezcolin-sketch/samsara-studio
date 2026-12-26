@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { rooms, forms, PRESS, EMAIL } from "./content.js?v=4";
+import { rooms, forms, PRESS, EMAIL } from "./content.js?v=5";
 
 /* the eight lips, cut from the original artwork (assets/petals.webp, left to right, top to bottom) */
 const LIPS = [
@@ -292,7 +292,7 @@ function ask(key, kind) {
 $("askForm").onsubmit = async e => {
   e.preventDefault();
   const d = new FormData(e.target), body = asking.fields.map(f => d.get(f.id) && `${f.label}\n${d.get(f.id)}`).filter(Boolean).join("\n\n"), subject = `${asking.subject}: ${d.get("name")}`;
-  if (EMAIL) { location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; $("askNote").textContent = "Your email app should now be open with the message ready. Press send there to finish."; return; }
+  if (EMAIL) { location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; $("askNote").textContent = `Your email app should open with the message ready. Press send there to finish. If nothing opened, write to ${EMAIL}.`; return; }
   try { await navigator.clipboard.writeText(subject + "\n\n" + body); $("askNote").textContent = "Copied. This form isn’t connected to an inbox yet, so nothing has been sent."; }
   catch { $("askNote").textContent = "This form isn’t connected to an inbox yet, so nothing has been sent."; }
 };
